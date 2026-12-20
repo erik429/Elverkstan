@@ -1,6 +1,6 @@
 const T=THREE,$=id=>document.getElementById(id),stage=$('stage'),canvas=document.createElement('canvas')
 stage.prepend(canvas)
-let gpu,ctx,cam=new T.OrthographicCamera(-1,1,1,-1,.1,6000),scene,scale=1,base=1,cx=500,cy=350,angle=0,W,H,hits=[],g,ox,oy,rot,geo={},mats={},labels={}
+let gpu,ctx,cam=new T.OrthographicCamera(-1,1,1,-1,.1,6000),scene,scale=1,base=1,cx=420,cy=350,angle=0,W,H,hits=[],g,ox,oy,rot,geo={},mats={},labels={}
 try{gpu=new T.WebGLRenderer({canvas,antialias:true});gpu.shadowMap.enabled=true;gpu.shadowMap.type=T.PCFSoftShadowMap}catch{ctx=canvas.getContext('2d')}
 const white=0xeeeFE9,metal=0xa4aeb3,dark=0x29343e,black=0x111a22,brass=0xc59145,blue=0x2075bd,green=0x259459,orange=0xff7315
 function xy(x,y){return [ox+x*Math.cos(rot)-y*Math.sin(rot),oy+x*Math.sin(rot)+y*Math.cos(rot)]}
@@ -44,6 +44,7 @@ function drawPart(p){
  let {x,y,t,w,h,on}=p,a=w/2,b=h/2
  group(x,y,p.r||0);hit(0,0,w,h,t=='box'?2:20,{p})
  if(sel==p.id)box(0,0,w+9,h+9,t=='box'?1:14,3,0xbaef48,9)
+ if(extra[t]||t=='src')return newModel(p)
  if(t=='src'){box(0,0,w,h,15,12,dark,7);label('230 V ~',-65,0,13,16,white);['L','N','PE'].forEach((n,i)=>port(p,i,i*44-10,6,n,18,-16))}
  if(t=='box'){
  box(0,0,w,h,8,7,white,22);box(0,0,w-14,h-14,9,2,metal,18);box(0,0,w-26,h-26,10,2,0xd3d7d4,15)
@@ -57,7 +58,7 @@ function drawPart(p){
  port(p,2*j,u,-65,j&&t=='rcd'?'N':'',26,15);port(p,2*j+1,u,65,j&&t=='rcd'?'N':'',26,-15)
  screw(u,-44,27);screw(u,44,27)}
  box(0,0,w-3,72,35,13,0xfafaf5,3);box(0,-29,w-4,9,36,1,green)
- label(t=='rcd'?'40 A   30 mA':t=='fuse'?'B10':'40 A',0,-16,10,36)
+ label(t=='rcd'?'40 A   30 mA':t=='fuse'?'B'+rating(p):'40 A',0,-16,10,36)
  box(0,7,w-12,26,37,2,dark,3);box(0,on?1:13,w-10,14,46,9,t=='main'?0xcb3827:0x26353f,2)
  label(on?'I':'O',0,on?1:13,10,47,white);hit(0,6,w,30,47,{p,op:'toggle'})
  if(t=='rcd'){disk(-23,28,7,40,4,0xf9cb2c);label('T',-23,28,9,41);hit(-23,28,20,19,45,{p,op:'test'})}
@@ -108,14 +109,15 @@ if(!gpu)document.querySelector('[onclick="tilt()"]').hidden=true
 function line(points,c,r,id,strip=false){
  if(points.length<2)return
  group()
- let curve=new T.CatmullRomCurve3(points.map(([x,y,d=54])=>new T.Vector3(x,-y,d))),n=Math.min(180,Math.max(14,Math.ceil(curve.getLength()/5))),q=curve.getPoints(n)
+ let curve=new T.CatmullRomCurve3(points.map(([x,y,d=54])=>new T.Vector3(x,-y,d))),n=Math.min(650,Math.max(14,Math.ceil(curve.getLength()/5))),q=curve.getSpacedPoints(n)
  if(ctx){ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();q.forEach(v=>ctx.lineTo(v.x,-v.y));ctx.strokeStyle=css(c);ctx.lineWidth=2*r;ctx.shadowBlur=3;ctx.shadowColor='#0007';ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff38';ctx.lineWidth=.52*r;ctx.stroke();if(strip){ctx.setLineDash([9,9]);ctx.strokeStyle='#199552';ctx.lineWidth=r;ctx.stroke();ctx.setLineDash([])}}
  else{let m=mesh(new T.TubeGeometry(curve,n,r,10,false),c,0,0,0);m.userData.temp=true
  if(strip){let a=m.geometry.attributes.position,colors=[];for(let i=0;i<a.count;i++)colors.push(...(Math.floor(i/22)%2?[.05,.63,.24]:[1,1,1]));m.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));m.material=mats.stripe??=new T.MeshStandardMaterial({vertexColors:true,color:0xffe84a})}}
- if(id)for(let v of q)hit(v.x,-v.y,Math.max(12,r*2),Math.max(12,r*2),v.z,{id})
+ if(id)painted.set(id,q.map(v=>[v.x,-v.y,v.z]))
+ if(id)for(let v of q)hit(v.x,-v.y,Math.max(16,r*2),Math.max(16,r*2),v.z,{id})
 }
 function render(){
- W=stage.clientWidth;H=stage.clientHeight;dpr=Math.min(devicePixelRatio,2);base=Math.min(W/1000,H/690);z=base*scale;hits=[];ports={}
+ W=stage.clientWidth;H=stage.clientHeight;dpr=Math.min(devicePixelRatio,2);base=Math.min(W/1160,H/690);z=base*scale;hits=[];ports={}
  if(ctx){canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px'}
  else{
  scene?.traverse(m=>{if(m.userData.temp)m.geometry.dispose();if(m.isInstancedMesh)m.dispose()})
@@ -125,21 +127,27 @@ function render(){
  group();box(500,350,4000,3000,-5,2,0xb6baba)
  if(ctx){ctx.fillStyle='#777f80';for(let i=-500;i<1500;i+=32)for(let j=-500;j<1200;j+=32)ctx.fillRect(i,j,2,2)}
  else{let a=new T.InstancedMesh(geo.dot??=new T.CircleGeometry(1.35,8),mats.dot??=new T.MeshBasicMaterial({color:0x818987}),3500);for(let i=0;i<3500;i++)a.setMatrixAt(i,new T.Matrix4().makeTranslation(i%70*32-600,480-Math.floor(i/70)*32,-4));g.add(a)}
- group(220,342);box(0,0,380,452,2,7,white,15);box(0,0,354,427,4,2,metal,9);box(0,0,340,410,6,2,0xd7dbd9,6)
- for(let j of [-1,1])for(let i of [-1,1])screw(i*174,j*210,7)
- for(let j of [-1,1])for(let i=-5;i<=5;i++)box(i*27,j*189,20,15,9,3,0xaab3b4,4)
- box(0,-42,328,66,9,3,metal);for(let i of [-1,1])box(0,-42+i*30,328,7,14,5,0xdde1e0)
- for(let i=-3;i<=3;i++)box(i*40,-42,23,9,10,1,0x697479,4)
- if(!s.parts.some(p=>din(p.t)))label('DIN   /   8 MODULER',0,-103,11,8)
- box(0,118,328,34,10,4,metal);if(!s.parts.some(p=>bar(p.t)))label('PLINTAR',0,81,11,8)
- hit(0,0,380,452,3,{id:'panel'})
+ group(board.center,342);box(0,0,540,452,2,7,white,15);box(0,0,514,427,4,2,metal,9);box(0,0,500,410,6,2,0xd7dbd9,6)
+ for(let j of [-1,1])for(let i of [-1,1])screw(i*254,j*210,7)
+ for(let j of [-1,1])for(let i=-8;i<=8;i++)box(i*27,j*189,20,15,9,3,0xaab3b4,4)
+ box(0,-42,488,66,9,3,metal);for(let i of [-1,1])box(0,-42+i*30,488,7,14,5,0xdde1e0)
+ for(let i=-5;i<=5;i++)box(i*40,-42,23,9,10,1,0x697479,4)
+
+ box(0,118,488,34,10,4,metal);if(!s.parts.some(p=>bar(p.t)))label('PLINTAR',0,81,11,8)
+ hit(0,0,540,452,3,{id:'panel'});rowLabels(0)
+ for(let i=1;i<(s.rows||1);i++)railExtra(i)
+ behindLines()
  for(let p of s.parts)if(p.t!='cable')drawPart(p)
+ plugDrawing()
  for(let p of s.parts.filter(p=>p.t=='cable')){
- line(p.pts,0xe2e1d8,10,p.id)
+ if(!p.behind||visual)line(p.pts,p.name=='Flexslang'?0x657584:p.name=='EQLQ'?0xbfc6bf:0xe2e1d8,10,p.id)
+ if(p.name=='Flexslang'&&painted.has(p.id)){
+ let ribs=painted.get(p.id);for(let i=1;i<ribs.length-1;i+=2){
+ let [x,y,d]=ribs[i],v=ribs[i+1];group(x,y,Math.atan2(v[1]-y,v[0]-x));box(0,0,3,20,d+10,3,0x939fa8,1)}
+ }
+ anchors(p,p.pts)
  for(let j=0;j<2;j++){let [x,y]=p.pts[j?p.pts.length-1:0];group(x,y);disk(0,0,11,53,6,metal);hit(0,0,26,26,54,{p,op:'peel',i:j})
- if(p.peel[j])for(let i=0;i<p.n;i++){let u=(i-(p.n-1)/2)*25,v=p.pts[j?0:p.pts.length-1][0]>x?-1:1
- let X=x+v*39,Y=y+u
- line([[x,y,54],[X,Y,54]],colors[cores(p)[i]],4,p.id,cores(p)[i]==4);group(X,Y);port(p,i+j*p.n,0,0,'',55);group(x,y)}
+ if(p.peel[j])for(let i=0;i<p.n;i++)ports[p.id+'.'+(i+j*p.n)]=fan(p,j,i)(6,.11)
  }}
  // Clip leads to the bezel when the terminals are hidden behind a rocker.
  function getCenter(k){let q=get(+k.split(".")[0]);return q&&[q.x,q.y]}
@@ -149,27 +157,30 @@ function render(){
  return [p.x+dx*k,p.y+dy*k,18]
  }
  for(let w of s.wires){
- let a=ports[w.a],b=ports[w.b]
+ let a=w.aPoint||ports[w.a],b=w.bPoint||ports[w.b]
  if(!a)a=bezel(w.a,w.pts[0]||b||getCenter(w.b))
  if(!b)b=bezel(w.b,w.pts.at(-1)||a)
  if(!a||!b)continue
- let pts=[a,...w.pts,b];if(!w.pts.length)pts.splice(1,0,[(a[0]+b[0])/2+7,(a[1]+b[1])/2+12,55])
- line(pts,sel==w.id?0xb6fa54:colors[w.c],2.5+Math.sqrt(w.area),w.id,w.c==4)
+ let pts=[a,...w.pts,b];if(!w.pts.length&&!coreRoot(w.a)&&!coreRoot(w.b))pts.splice(1,0,[(a[0]+b[0])/2+7,(a[1]+b[1])/2+12,55])
+ anchors(w,pts)
+ if(!w.behind||visual)line(pts,colors[w.c],2.5+Math.sqrt(w.area),w.id,w.c==4)
  if(!w.fixed){group(...b);disk(0,0,5,62,3,orange)}}
- if(s.cover){group(220,342);box(0,0,379,451,63,5,white,12);label('GRUPPCENTRAL',0,-144,14,65);for(let p of s.parts.filter(p=>din(p.t))){box(p.x-220,-42,p.w-3,57,65,2,dark);box(p.x-220,p.on?-54:-31,p.w-10,22,73,8,metal);label(p.on?'I':'O',p.x-220,p.on?-54:-31,13,74);hit(p.x-220,-42,p.w,57,75,{p,op:'toggle'})}hit(0,0,380,452,64,{id:'panel'})}
+ if(s.cover){let extraH=((s.rows||1)-1)*402;group(board.center,342);box(0,extraH/2,539,451+extraH,63,5,white,12);label('GRUPPCENTRAL',0,-144,14,65);for(let p of s.parts.filter(p=>din(p.t)&&!coil(p.t))){group(board.center,p.y+42);box(p.x-board.center,-42,p.w-3,57,65,2,dark);box(p.x-board.center,p.on?-54:-31,p.w-10,22,73,8,metal);label(p.on?'I':'O',p.x-board.center,p.on?-54:-31,13,74);if(p.t=='fuse'||p.t=='fuse3')label('B'+rating(p),p.x-board.center,-1,11,67);hit(p.x-board.center,-42,p.w,57,75,{p,op:'toggle'})}group(board.center,342);hit(0,extraH/2,540,452+extraH,64,{id:'panel'})}
  for(let p of s.parts.filter(p=>p.t=='box'&&p.front)){group(p.x,p.y);box(0,0,p.w,p.h,74,5,white,20);for(let i of [-1,1])for(let j of [-1,1])screw(i*(p.w/2-19),j*(p.h/2-19),76);hit(0,0,p.w,p.h,80,{p})}
  if(route.length||start){let pts=[...(start?[ports[start]]:[]),...route,...(end?[ports[end]]:hover?[hover]:[])].filter(Boolean)
- if(end&&step<3&&pts.length>=2){
+ if(end&&step<5&&pts.length>=2){
  let inner=pts.map(a=>[...a])
  for(let i of [0,pts.length-1]){
  let a=pts[i],b=pts[i?i-1:1],dist=Math.hypot(b[0]-a[0],b[1]-a[1])||1
  let lift=k=>[a[0]+(b[0]-a[0])*k/dist,a[1]+(b[1]-a[1])*k/dist,60]
- inner[i]=lift(Math.min(dist*.35,step==2?23:12))
- if(step==2)line([inner[i],lift(Math.min(6,dist*.1))],0xd7894e,2.4)
+ inner[i]=lift(Math.min(dist*.35,step==4?14:step>=2?23:step==1?15:9))
+ if(step>=3||step==2&&i==0)line([inner[i],lift(step==4?0:Math.min(6,dist*.1))],0xd7894e,2.4)
  }
  pts=inner
  }
  line(pts,mode=='cable'?white:colors[col],mode=='cable'?10:4,null,mode!='cable'&&col==4)
+ if(step==5)for(let v of [pts[0],pts.at(-1)]){group(...v);disk(0,0,7,67,3,0xcaff68)}
  if(pts.length==1){group(...pts[0]);disk(0,0,7,63,2,0xcaff50)}}
  if(gpu){gpu.render(scene,cam)}
+ paint()
 }

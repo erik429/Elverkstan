@@ -1,6 +1,6 @@
 # Elverkstan – Svensk Elektrikersimulator
 
-Interaktiv svensk övningstavla för enfas. Version 1.1.
+Interaktiv svensk övningstavla för enfas och trefas. Version 1.3.
 
 ## Spela
 
@@ -11,6 +11,10 @@ Välj Exempel, välj en koppling och tryck på Spänningssätt. Bryt spänningen
 ## Källkod
 
 - dist/app.js hanterar verktyg, projekt och interaktion.
+- dist/panel.js hanterar centralen med 12 moduler per rad, fasskenor och märkströmmar från B6 till B32.
+- dist/wiring.js hanterar kabeldragning, avmantling och anslutning.
+- dist/instruments.js innehåller mätinstrumenten.
+- dist/lab.js innehåller bland annat trefaskomponenter och laster.
 - dist/scene.js ritar tavlan med Three.js eller Canvas.
 - dist/switches.js innehåller brytare, Plejd och exempel.
 - dist/circuit.js beräknar den förenklade elektriska modellen.

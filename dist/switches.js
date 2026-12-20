@@ -1,4 +1,4 @@
-const rocker=t=>['switch','cross','crown','push'].includes(t)
+const rocker=t=>['switch','cross','crown','push','double'].includes(t)
 const smart=t=>['dim1','dim2','rel2'].includes(t)
 const channels=p=>p.t=='dim1'?1:2
 const chan=i=>i?'second':'on'
@@ -66,10 +66,11 @@ function dim(i,v){
 }
 function examples(){
  dialog('Välj koppling','<p>Färdigkopplade övningar. Spänningssätt och prova vipporna. Ångra för att få tillbaka din tavla.</p>'+[
- ['single','Trapp som enpolig'],['loop','Vidarekoppling till uttag'],['stairs','Trapp · två platser'],['cross','Kors · tre platser'],['crown','Kron · två lampor'],['dim1','Plejd DIM-01'],['dim2','Plejd DIM-02'],['rel2','Plejd REL-02']
+ ['three','Trefas · spis och JFB'],['single','Trapp som enpolig'],['loop','Vidarekoppling till uttag'],['stairs','Trapp · två platser'],['cross','Kors · tre platser'],['crown','Kron · två lampor'],['dim1','Plejd DIM-01'],['dim2','Plejd DIM-02'],['rel2','Plejd REL-02']
  ].map(([k,v])=>'<div style="margin:6px 0">'+btn(v,'sample("'+k+'")')+'</div>').join(''))
 }
 function sample(t){
+ if(t=='three')return threeDemo()
  demo();hide()
  if(t=='single')return
  let p=get(2),out=get(3),lamp=get(4),a=get(10),b=get(11),c=get(12)
